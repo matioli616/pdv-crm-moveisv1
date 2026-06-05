@@ -1,31 +1,26 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
-import {
-  BRL,
-  ETAPAS,
-  ETAPA_LABEL,
-  Etapa,
-  Negocio,
-  proximaEtapa,
-} from "@/lib/helpers";
+import { BRL, ETAPAS, ETAPA_LABEL, Etapa, Negocio, proximaEtapa } from "@/lib/helpers";
 import PageHeader from "@/components/PageHeader";
 
 export default function Funil() {
   const [neg, setNeg] = useState<Negocio[]>([]);
 
   async function carregar() {
-    const { data } = await supabase.from("v_negocios").select("*");
-    setNeg((data as Negocio[]) || []);
+    const r = await fetch("/api/negocios");
+    const data = await r.json();
+    setNeg(Array.isArray(data) ? data : []);
   }
-  useEffect(() => {
-    carregar();
-  }, []);
+  useEffect(() => { carregar(); }, []);
 
   async function avancar(n: Negocio) {
     const prox = proximaEtapa(n.etapa);
     if (!prox) return;
-    await supabase.from("negocios").update({ etapa: prox }).eq("id", n.id);
+    await fetch(`/api/negocios/${n.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ etapa: prox }),
+    });
     carregar();
   }
 
@@ -87,13 +82,7 @@ function Card({ n, onClick }: { n: Negocio; onClick: () => void }) {
         ) : alerta ? (
           <span className="tag bg-[#f6e6e1] text-danger">⏱ {n.dias_parado}d parado</span>
         ) : (
-          <span
-            className={`tag ${
-              n.dias_parado <= 3
-                ? "bg-[#e7f0e8] text-ok"
-                : "bg-[#f7ecd9] text-bronzed"
-            }`}
-          >
+          <span className={`tag ${n.dias_parado <= 3 ? "bg-[#e7f0e8] text-ok" : "bg-[#f7ecd9] text-bronzed"}`}>
             {n.dias_parado}d
           </span>
         )}

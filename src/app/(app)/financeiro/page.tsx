@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { BRL, fmtDate } from "@/lib/helpers";
 import PageHeader from "@/components/PageHeader";
 
@@ -12,46 +11,36 @@ type Pag = {
   vencimento: string;
   pago: boolean;
   contrato_id: string;
+  cliente_nome: string;
+  vendedor_nome: string;
+  comissao_percentual: number;
+  contrato_valor: number;
 };
 
 export default function Financeiro() {
   const [pagamentos, setPagamentos] = useState<Pag[]>([]);
-  const [nomes, setNomes] = useState<Record<string, string>>({});
   const [comissoes, setComissoes] = useState<[string, number][]>([]);
 
   useEffect(() => {
-    (async () => {
-      const { data: pags } = await supabase
-        .from("pagamentos")
-        .select("*")
-        .order("vencimento");
-      setPagamentos((pags as Pag[]) || []);
+    fetch("/api/financeiro")
+      .then((r) => r.json())
+      .then((pags: Pag[]) => {
+        if (!Array.isArray(pags)) return;
+        setPagamentos(pags);
 
-      // mapa contrato_id -> cliente_nome
-      const { data: contratos } = await supabase
-        .from("contratos")
-        .select("id, valor_total, negocio_id");
-      const { data: negs } = await supabase
-        .from("v_negocios")
-        .select("id, cliente_nome, vendedor_nome, comissao_percentual");
-
-      const negMap: Record<string, any> = {};
-      (negs || []).forEach((n: any) => (negMap[n.id] = n));
-
-      const nameMap: Record<string, string> = {};
-      const com: Record<string, number> = {};
-      (contratos || []).forEach((c: any) => {
-        const n = negMap[c.negocio_id];
-        if (n) {
-          nameMap[c.id] = n.cliente_nome;
-          const pct = Number(n.comissao_percentual || 4) / 100;
-          const v = n.vendedor_nome || "—";
-          com[v] = (com[v] || 0) + Number(c.valor_total) * pct;
-        }
+        const com: Record<string, number> = {};
+        const seen = new Set<string>();
+        pags.forEach((p) => {
+          const key = `${p.contrato_id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            const nome = p.vendedor_nome || "—";
+            const pct = Number(p.comissao_percentual || 4) / 100;
+            com[nome] = (com[nome] || 0) + Number(p.contrato_valor) * pct;
+          }
+        });
+        setComissoes(Object.entries(com).sort((a, b) => b[1] - a[1]));
       });
-      setNomes(nameMap);
-      setComissoes(Object.entries(com).sort((a, b) => b[1] - a[1]));
-    })();
   }, []);
 
   const recebido = pagamentos.filter((p) => p.pago).reduce((s, p) => s + Number(p.valor), 0);
@@ -87,7 +76,7 @@ export default function Financeiro() {
                 {pagamentos.map((p) => (
                   <tr key={p.id} className="border-t border-line">
                     <td className="py-3 px-3 text-sm font-semibold">
-                      {nomes[p.contrato_id] || "—"}
+                      {p.cliente_nome || "—"}
                     </td>
                     <td className="py-3 px-3 text-sm">
                       {p.tipo === "entrada" ? "Entrada" : `${p.numero}/6`}

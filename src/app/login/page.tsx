@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
+import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,14 +14,33 @@ export default function LoginPage() {
   async function entrar() {
     setErro("");
     setLoading(true);
-    const fn =
-      modo === "login"
-        ? supabase.auth.signInWithPassword({ email, password: senha })
-        : supabase.auth.signUp({ email, password: senha });
-    const { error } = await fn;
+
+    if (modo === "signup") {
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password: senha }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setErro(data.error || "Erro ao criar conta");
+        setLoading(false);
+        return;
+      }
+    }
+
+    const result = await signIn("credentials", {
+      email,
+      password: senha,
+      redirect: false,
+    });
+
     setLoading(false);
-    if (error) return setErro(error.message);
-    router.push("/dashboard");
+    if (result?.error) {
+      setErro("Email ou senha incorretos");
+    } else {
+      router.push("/dashboard");
+    }
   }
 
   return (

@@ -1,21 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { useEffect } from "react";
 import Sidebar from "@/components/Sidebar";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const { status } = useSession();
   const router = useRouter();
-  const [ok, setOk] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) router.push("/login");
-      else setOk(true);
-    });
-  }, [router]);
+    if (status === "unauthenticated") router.push("/login");
+  }, [status, router]);
 
-  if (!ok)
+  if (status === "loading" || status === "unauthenticated")
     return (
       <div className="min-h-screen flex items-center justify-center text-muted">
         Carregando...

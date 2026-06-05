@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { signOut } from "next-auth/react";
 
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", ic: "◈" },
@@ -16,7 +16,7 @@ export default function Sidebar() {
   const router = useRouter();
 
   async function sair() {
-    await supabase.auth.signOut();
+    await signOut({ redirect: false });
     router.push("/login");
   }
 

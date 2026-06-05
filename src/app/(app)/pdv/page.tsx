@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { BRL, Negocio } from "@/lib/helpers";
 import PageHeader from "@/components/PageHeader";
 
@@ -18,17 +17,13 @@ export default function PDV() {
   const [msg, setMsg] = useState("");
 
   async function carregar() {
-    const { data } = await supabase
-      .from("v_negocios")
-      .select("*")
-      .not("etapa", "in", "(contrato,producao,entrega,concluido,perdido)");
-    const list = (data as Negocio[]) || [];
+    const r = await fetch("/api/negocios?filter=abertos");
+    const data = await r.json();
+    const list = Array.isArray(data) ? data as Negocio[] : [];
     setNeg(list);
     if (list[0]) setCliId(list[0].id);
   }
-  useEffect(() => {
-    carregar();
-  }, []);
+  useEffect(() => { carregar(); }, []);
 
   const sub = itens.reduce((s, i) => s + i.qtd * i.val, 0);
   const descV = (sub * desc) / 100;
@@ -47,78 +42,26 @@ export default function PDV() {
       setMsg("Adicione itens e selecione um cliente.");
       return;
     }
-    // 1. orçamento
-    const { data: orc } = await supabase
-      .from("orcamentos")
-      .insert({
+    const r = await fetch("/api/pdv", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         negocio_id: cliId,
-        valor_total: tot,
-        desconto_percentual: desc,
-        status: "aprovado",
-      })
-      .select()
-      .single();
-    // 2. itens
-    if (orc) {
-      await supabase.from("itens_orcamento").insert(
-        itens.map((i) => ({
-          orcamento_id: orc.id,
-          descricao: i.desc,
-          ambiente: i.amb,
-          quantidade: i.qtd,
-          valor_unitario: i.val,
-        }))
-      );
-    }
-    // 3. contrato
-    const { data: contrato } = await supabase
-      .from("contratos")
-      .insert({
-        negocio_id: cliId,
-        orcamento_id: orc?.id,
-        valor_total: tot,
+        itens,
+        desconto: desc,
+        total: tot,
         entrada,
         num_parcelas: 6,
-      })
-      .select()
-      .single();
-    // 4. parcelas
-    if (contrato) {
-      const hoje = new Date();
-      const parcelas = [
-        {
-          contrato_id: contrato.id,
-          tipo: "entrada",
-          numero: 0,
-          valor: entrada,
-          vencimento: hoje.toISOString().slice(0, 10),
-          pago: true,
-        },
-        ...Array.from({ length: 6 }, (_, k) => {
-          const d = new Date();
-          d.setMonth(d.getMonth() + k + 1);
-          return {
-            contrato_id: contrato.id,
-            tipo: "parcela",
-            numero: k + 1,
-            valor: parcela,
-            vencimento: d.toISOString().slice(0, 10),
-            pago: false,
-          };
-        }),
-      ];
-      await supabase.from("pagamentos").insert(parcelas);
+      }),
+    });
+    if (r.ok) {
+      setMsg(`✓ Venda fechada — ${BRL(tot)}. Contrato e parcelas gerados.`);
+      setItens([]);
+      setDesc(0);
+      carregar();
+    } else {
+      setMsg("Erro ao fechar venda. Tente novamente.");
     }
-    // 5. move negócio para contrato
-    await supabase
-      .from("negocios")
-      .update({ etapa: "contrato", valor_fechado: tot })
-      .eq("id", cliId);
-
-    setMsg(`✓ Venda fechada — ${BRL(tot)}. Contrato e parcelas gerados.`);
-    setItens([]);
-    setDesc(0);
-    carregar();
   }
 
   return (

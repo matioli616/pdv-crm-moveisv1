@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { BRL, ETAPA_LABEL, Etapa, Negocio } from "@/lib/helpers";
 import PageHeader from "@/components/PageHeader";
 
@@ -9,15 +8,11 @@ export default function Clientes() {
   const [open, setOpen] = useState(false);
 
   async function carregar() {
-    const { data } = await supabase
-      .from("v_negocios")
-      .select("*")
-      .order("criado_em", { ascending: false });
-    setNeg((data as Negocio[]) || []);
+    const r = await fetch("/api/negocios");
+    const data = await r.json();
+    setNeg(Array.isArray(data) ? data : []);
   }
-  useEffect(() => {
-    carregar();
-  }, []);
+  useEffect(() => { carregar(); }, []);
 
   return (
     <>
@@ -104,19 +99,17 @@ function NovoLead({
   async function salvar() {
     if (!f.nome.trim()) return;
     setSaving(true);
-    const { data: cli } = await supabase
-      .from("clientes")
-      .insert({ nome: f.nome, telefone: f.telefone, origem: f.origem })
-      .select()
-      .single();
-    if (cli) {
-      await supabase.from("negocios").insert({
-        cliente_id: cli.id,
+    await fetch("/api/clientes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nome: f.nome,
+        telefone: f.telefone,
+        origem: f.origem,
         titulo: f.titulo,
         valor_estimado: Number(f.valor) || 0,
-        etapa: "lead_novo",
-      });
-    }
+      }),
+    });
     setSaving(false);
     onSaved();
     onClose();

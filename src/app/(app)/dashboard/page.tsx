@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { BRL, ETAPAS, ETAPA_LABEL, Etapa, Negocio } from "@/lib/helpers";
 import PageHeader from "@/components/PageHeader";
 
@@ -9,11 +8,10 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase
-      .from("v_negocios")
-      .select("*")
-      .then(({ data }) => {
-        setNeg((data as Negocio[]) || []);
+    fetch("/api/negocios")
+      .then((r) => r.json())
+      .then((data) => {
+        setNeg(Array.isArray(data) ? data : []);
         setLoading(false);
       });
   }, []);
@@ -30,7 +28,6 @@ export default function Dashboard() {
   const totalFunil = neg.filter((n) => n.etapa !== "perdido").length;
   const conv = totalFunil ? Math.round((fechados.length / totalFunil) * 100) : 0;
 
-  // funil counts
   const ativasEtapas = ETAPAS.slice(0, 8) as Etapa[];
   const counts = ativasEtapas.map(
     (e, i) =>
@@ -41,7 +38,6 @@ export default function Dashboard() {
   );
   const max = Math.max(...counts, 1);
 
-  // ranking
   const rank: Record<string, number> = {};
   fechados.forEach((n) => {
     const v = n.vendedor_nome || "—";
@@ -59,12 +55,7 @@ export default function Dashboard() {
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
               <Kpi l="Pipeline ativo" v={BRL(pipeline)} s="em negociação" />
-              <Kpi
-                l="Vendas do mês"
-                v={BRL(vendasMes)}
-                s={`${fechados.length} contratos`}
-                ok
-              />
+              <Kpi l="Vendas do mês" v={BRL(vendasMes)} s={`${fechados.length} contratos`} ok />
               <Kpi l="Conversão" v={conv + "%"} s="lead → contrato" ok />
               <Kpi l="A receber" v={BRL(vendasMes * 0.7)} s="parcelas abertas" />
             </div>
@@ -114,9 +105,7 @@ export default function Dashboard() {
                         {nome}
                       </div>
                     </div>
-                    <div className="ml-auto font-bold text-ok font-display">
-                      {BRL(val)}
-                    </div>
+                    <div className="ml-auto font-bold text-ok font-display">{BRL(val)}</div>
                   </div>
                 ))}
               </div>
@@ -131,13 +120,9 @@ export default function Dashboard() {
 function Kpi({ l, v, s, ok }: { l: string; v: string; s: string; ok?: boolean }) {
   return (
     <div className="card p-5">
-      <div className="text-xs text-muted font-semibold uppercase tracking-wide">
-        {l}
-      </div>
+      <div className="text-xs text-muted font-semibold uppercase tracking-wide">{l}</div>
       <div className="font-display text-[28px] font-semibold mt-2">{v}</div>
-      <div className={`text-xs mt-1 font-semibold ${ok ? "text-ok" : "text-muted"}`}>
-        {s}
-      </div>
+      <div className={`text-xs mt-1 font-semibold ${ok ? "text-ok" : "text-muted"}`}>{s}</div>
     </div>
   );
 }
